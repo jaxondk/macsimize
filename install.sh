@@ -8,12 +8,14 @@
 #   1. downloads a pinned macsimize release tarball (default: latest release)
 #   2. unpacks it into a stable directory
 #   3. symlinks the `macsimize` entrypoint into a bin dir on your PATH
+#      (re-running it is how you update; your mode/power state is kept)
 #   4. tells you to run `macsimize setup` when you're ready
 #
 # Overridable by environment variable:
 #   MACSIMIZE_VERSION  release tag to install  (default: latest release, e.g. v0.1.0)
 #   MACSIMIZE_PREFIX   where the tree lives     (default: ~/.local/share/macsimize)
 #   MACSIMIZE_BIN      where the link goes       (default: ~/.local/bin)
+#   MACSIMIZE_STATE_DIR  where mode/power state lives (default: ~/.local/state/macsimize)
 #   MACSIMIZE_REPO     source repo               (default: jaxondk/macsimize)
 set -euo pipefail
 
@@ -57,11 +59,29 @@ src="$(find "$tmp" -maxdepth 1 -type d -name 'macsimize-*' | head -1)"
 [ -n "$src" ] || die "unexpected tarball layout."
 [ -f "$src/bin/macsimize" ] || die "tarball is missing bin/macsimize."
 
+# Pre-v0.3 releases kept state inside the install tree; carry it over so the
+# replace below can't lose the power snapshot. (v0.3+ keeps state outside.)
+STATE_DIR="${MACSIMIZE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/macsimize}"
+if [ -d "$PREFIX/state" ] && [ -n "$(ls -A "$PREFIX/state" 2>/dev/null)" ]; then
+  mkdir -p "$STATE_DIR" && cp -Rnp "$PREFIX/state/." "$STATE_DIR/"
+  ok "preserved existing state in $STATE_DIR"
+fi
+
 rm -rf "$PREFIX"
 mkdir -p "$(dirname "$PREFIX")"
 mv "$src" "$PREFIX"
 chmod +x "$PREFIX/bin/macsimize" 2>/dev/null || true
 ok "macsimize $VERSION installed at $PREFIX"
+
+# If the boot agent is already installed, repoint it at this install so the
+# copy that runs on boot is always the one you just installed.
+if [ -f "$HOME/Library/LaunchAgents/com.macsimize.boot-reassert.plist" ]; then
+  if "$PREFIX/bin/macsimize" boot-agent install >/dev/null 2>&1; then
+    ok "boot agent now runs from $PREFIX"
+  else
+    warn "could not refresh boot agent; run: macsimize boot-agent install"
+  fi
+fi
 
 # --- link onto PATH ----------------------------------------------------------
 mkdir -p "$BIN_DIR"

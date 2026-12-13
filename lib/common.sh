@@ -6,7 +6,18 @@
 _common_src="${BASH_SOURCE[0]}"
 LIB_DIR="$(cd "$(dirname "$_common_src")" && pwd)"
 REPO_ROOT="$(cd "$LIB_DIR/.." && pwd)"
-STATE_DIR="$REPO_ROOT/state"
+# State (power snapshot + desired mode) lives OUTSIDE the code tree, so
+# reinstalling/updating (which replaces the tree) never loses it, and every copy
+# of macsimize on this Mac (installed or a git checkout) shares the same state.
+STATE_DIR="${MACSIMIZE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/macsimize}"
+LEGACY_STATE_DIR="$REPO_ROOT/state"   # pre-v0.3 location, inside the code tree
+
+# One-time migration: adopt legacy in-tree state if the new location is empty.
+# Copies (never moves) and never overwrites, so it's safe to run repeatedly.
+if [ -d "$LEGACY_STATE_DIR" ] && [ ! -e "$STATE_DIR/pmset-restore.env" ] \
+   && [ ! -e "$STATE_DIR/desired-mode" ] && [ -n "$(ls -A "$LEGACY_STATE_DIR" 2>/dev/null)" ]; then
+  mkdir -p "$STATE_DIR" && cp -Rnp "$LEGACY_STATE_DIR/." "$STATE_DIR/" 2>/dev/null || true
+fi
 
 # DRY_RUN=1 makes run() print commands instead of executing them.
 : "${DRY_RUN:=0}"

@@ -24,6 +24,8 @@ git clone https://github.com/jaxondk/macsimize ~/src/macsimize
 ~/src/macsimize/bin/macsimize setup
 ```
 
+**Updating:** re-run the same `curl … | bash` one-liner. It installs the latest release and keeps your mode and saved power settings. If you've installed the boot agent, the installer points it at the new copy too.
+
 `macsimize setup` is turnkey: it installs and configures **Tailscale** (private address + SSH), installs **mosh** (resilient mobile sessions), enables **Remote Login**, asks about a couple of reboot-related preferences (below), flips the machine into server mode, and optionally installs a boot agent that re-asserts that mode after every reboot. Anything it can't do for you (a browser login, one GUI approval, a sudo grant) it prints at the end as a numbered checklist.
 
 ## Expected behavior
@@ -88,13 +90,13 @@ Server mode, on AC power only:
 
 - A `pmset` profile that prevents sleep — including **lid-closed** (`disablesleep`) — keeps disk/network awake and enables power-on-after-failure. Note: the `sleep`/`disksleep`/etc. keys are set **AC-only** (`pmset -c`), but `disablesleep` is a **global** macOS flag (`SleepDisabled`) that can't be scoped to a power source, so it keeps the machine awake on battery too (see Expected behavior).
 - A user-level `caffeinate` LaunchAgent as a second keep-awake guard (no sudo).
-- The chosen mode is recorded in `state/desired-mode`; a boot LaunchAgent re-applies *that* mode on every boot, so a reboot or a macOS update that resets `pmset` doesn't drift you out of the mode you were in.
+- The chosen mode is recorded in `~/.local/state/macsimize/desired-mode` (outside the install, so updates keep it); a boot LaunchAgent re-applies *that* mode on every boot, so a reboot or a macOS update that resets `pmset` doesn't drift you out of the mode you were in.
 
 The only privileged actions are `pmset` and (if you opt in) the auto-update toggle. FileVault is never changed automatically.
 
 ## Safe & reversible
 
-- Your original power settings are snapshotted before any change; `bin/macsimize laptop` restores them exactly.
+- Your original power settings are snapshotted (to `~/.local/state/macsimize/`) before any change; `bin/macsimize laptop` restores them exactly.
 - Every script has a `--dry-run` (prints commands, changes nothing) and a read-only `status` / `--check`.
 - To undo everything:
 
