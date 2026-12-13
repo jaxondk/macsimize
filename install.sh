@@ -63,7 +63,10 @@ src="$(find "$tmp" -maxdepth 1 -type d -name 'macsimize-*' | head -1)"
 # replace below can't lose the power snapshot. (v0.3+ keeps state outside.)
 STATE_DIR="${MACSIMIZE_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/macsimize}"
 if [ -d "$PREFIX/state" ] && [ -n "$(ls -A "$PREFIX/state" 2>/dev/null)" ]; then
-  mkdir -p "$STATE_DIR" && cp -Rnp "$PREFIX/state/." "$STATE_DIR/"
+  # Newer file wins, so an existing install's live state isn't shadowed by an
+  # older copy. (Not `cp -n`: on macOS it exits non-zero when it skips a file.)
+  mkdir -p "$STATE_DIR"
+  rsync -a --update "$PREFIX/state/" "$STATE_DIR/" || die "could not preserve state from $PREFIX/state"
   ok "preserved existing state in $STATE_DIR"
 fi
 
