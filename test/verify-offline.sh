@@ -45,6 +45,11 @@ bin/macsimize toggle --dry-run >/dev/null 2>&1; rc=$?
 if [ "$rc" = 0 ] || bin/macsimize status 2>/dev/null | grep -q PARTIAL; then pass "toggle --dry-run"; else bad "toggle --dry-run (rc=$rc)"; fi
 if bin/macsimize setup --dry-run >/dev/null 2>&1; then pass "setup --dry-run"; else bad "setup --dry-run"; fi
 
+hdr "version"
+if bin/macsimize --version | grep -q '^macsimize '; then pass "--version"; else bad "--version"; fi
+upd_out="$(bin/macsimize update 2>&1)"
+if grep -q "git checkout" <<<"$upd_out"; then pass "update refuses in a git checkout"; else bad "update in git checkout"; fi
+
 hdr "power snapshot round-trip (read-only, temp state dir)"
 # Exercise snapshot_power for real against a throwaway STATE_DIR; it only READS
 # pmset, never writes settings, so this is safe.

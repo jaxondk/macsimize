@@ -24,7 +24,7 @@ git clone https://github.com/jaxondk/macsimize ~/src/macsimize
 ~/src/macsimize/bin/macsimize setup
 ```
 
-**Updating:** re-run the same `curl … | bash` one-liner. It installs the latest release and keeps your mode and saved power settings. If you've installed the boot agent, the installer points it at the new copy too.
+**Updating:** run `macsimize update` (or re-run the same `curl … | bash` one-liner). It installs the latest release and keeps your mode and saved power settings. If you've installed the boot agent, the installer points it at the new copy too.
 
 `macsimize setup` is turnkey: it installs and configures **Tailscale** (private address + SSH), installs **mosh** (resilient mobile sessions), enables **Remote Login**, asks about a couple of reboot-related preferences (below), flips the machine into server mode, and optionally installs a boot agent that re-asserts that mode after every reboot. Anything it can't do for you (a browser login, one GUI approval, a sudo grant) it prints at the end as a numbered checklist.
 
@@ -80,6 +80,8 @@ bin/macsimize server    # stay awake (even lid-closed), keep-awake guard, rememb
 bin/macsimize laptop    # restore your original sleep/battery behavior
 bin/macsimize toggle    # flip to whichever mode you're not in
 bin/macsimize status    # what mode am I in?  (read-only, no sudo)
+macsimize update        # update to the latest release (keeps your mode + settings)
+macsimize --version     # which release is installed
 ```
 
 `macsimize setup` runs the full first-time setup; `macsimize server` / `macsimize laptop` is the day-to-day toggle once reachability is configured.

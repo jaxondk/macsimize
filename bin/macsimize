@@ -7,6 +7,8 @@
 #   macsimize toggle [--dry-run]         flip server <-> laptop based on current mode
 #   macsimize status                     show current mode (read-only, no sudo)
 #   macsimize boot-agent install|remove  install/remove the on-boot re-asserter
+#   macsimize update [--dry-run]         update to the latest release
+#   macsimize --version                  print the installed version
 #   macsimize help
 #
 # `setup` is the turnkey entrypoint; server/laptop are the day-to-day toggle.
@@ -53,6 +55,8 @@ macsimize — make a Mac behave like an always-on server, reversibly.
   macsimize toggle [--dry-run]          flip server <-> laptop based on current mode
   macsimize status                      show current mode (read-only, no sudo)
   macsimize boot-agent install|remove   install/remove the on-boot re-asserter
+  macsimize update [--dry-run]          update to the latest release
+  macsimize --version                   print the installed version
   macsimize help
 
 `setup` installs + configures reachability (Tailscale, SSH, mosh), asks about a
@@ -88,6 +92,49 @@ cmd_laptop() {
   echo
   ok "LAPTOP mode active (SSH, if enabled, is left on by design)."
   cmd_status
+}
+
+MACSIMIZE_GH_REPO="${MACSIMIZE_REPO:-jaxondk/macsimize}"
+
+# Installed copies carry a VERSION file written by install.sh; a git checkout
+# reports `git describe` instead.
+macsimize_version() {
+  if [ -f "$REPO_ROOT/VERSION" ]; then tr -d '[:space:]' < "$REPO_ROOT/VERSION"
+  elif [ -d "$REPO_ROOT/.git" ] && command -v git >/dev/null 2>&1; then
+    printf '%s (git checkout)' "$(git -C "$REPO_ROOT" describe --tags --always --dirty 2>/dev/null || echo unknown)"
+  else echo unknown
+  fi
+}
+
+cmd_version() { echo "macsimize $(macsimize_version)"; }
+
+latest_release() {
+  curl -fsSL "https://api.github.com/repos/$MACSIMIZE_GH_REPO/releases/latest" 2>/dev/null \
+    | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -1
+}
+
+# Re-run the public installer against this install's own directory. Your mode,
+# saved power settings and boot agent carry over (see install.sh).
+cmd_update() {
+  need_cmd curl
+  [ -d "$REPO_ROOT/.git" ] && die "this is a git checkout ($REPO_ROOT) — update it with 'git pull' instead"
+  local current latest
+  current="$(macsimize_version)"
+  latest="$(latest_release)"
+  [ -n "$latest" ] || die "could not look up the latest release (offline?)"
+  if [ "$current" = "$latest" ]; then
+    ok "already up to date ($current)"
+    return 0
+  fi
+  log "updating macsimize $current → $latest"
+  local url="https://raw.githubusercontent.com/$MACSIMIZE_GH_REPO/main/install.sh"
+  if is_dry_run; then
+    dim "[dry-run] curl -fsSL $url | MACSIMIZE_PREFIX=$REPO_ROOT MACSIMIZE_VERSION=$latest bash"
+    return 0
+  fi
+  # exec: the installer replaces this very tree, so run nothing of ours after it.
+  local script; script="$(curl -fsSL "$url")" || die "could not download the installer"
+  MACSIMIZE_PREFIX="$REPO_ROOT" MACSIMIZE_VERSION="$latest" exec bash -c "$script"
 }
 
 cmd_boot_agent() {
@@ -162,6 +209,8 @@ main() {
     toggle) cmd_toggle ;;
     status) cmd_status ;;
     boot-agent) cmd_boot_agent "${rest[@]:-}" ;;
+    update) cmd_update ;;
+    version|--version|-v|-V) cmd_version ;;
     help|-h|--help) usage ;;
     *) err "unknown command: $sub"; echo; usage; exit 2 ;;
   esac

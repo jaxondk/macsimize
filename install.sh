@@ -74,6 +74,7 @@ rm -rf "$PREFIX"
 mkdir -p "$(dirname "$PREFIX")"
 mv "$src" "$PREFIX"
 chmod +x "$PREFIX/bin/macsimize" 2>/dev/null || true
+printf '%s\n' "$VERSION" > "$PREFIX/VERSION"   # read by `macsimize --version`
 ok "macsimize $VERSION installed at $PREFIX"
 
 # If the boot agent is already installed, repoint it at this install so the
