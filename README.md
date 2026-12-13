@@ -76,6 +76,7 @@ For that, three pieces fit together:
 ```sh
 bin/macsimize server    # stay awake (even lid-closed), keep-awake guard, remember the mode
 bin/macsimize laptop    # restore your original sleep/battery behavior
+bin/macsimize toggle    # flip to whichever mode you're not in
 bin/macsimize status    # what mode am I in?  (read-only, no sudo)
 ```
 

@@ -4,6 +4,7 @@
 #   macsimize setup [--yes] [--dry-run]  full first-time setup (reachability + mode)
 #   macsimize server [--dry-run]         stay awake, load caffeinate guard
 #   macsimize laptop [--dry-run]         restore original power behavior
+#   macsimize toggle [--dry-run]         flip server <-> laptop based on current mode
 #   macsimize status                     show current mode (read-only, no sudo)
 #   macsimize boot-agent install|remove  install/remove the on-boot re-asserter
 #   macsimize help
@@ -49,6 +50,7 @@ macsimize — make a Mac behave like an always-on server, reversibly.
   macsimize setup [--yes] [--dry-run]   full first-time setup (reachability + mode)
   macsimize server [--dry-run]          stay awake, load caffeinate guard
   macsimize laptop [--dry-run]          restore original power behavior
+  macsimize toggle [--dry-run]          flip server <-> laptop based on current mode
   macsimize status                      show current mode (read-only, no sudo)
   macsimize boot-agent install|remove   install/remove the on-boot re-asserter
   macsimize help
@@ -96,18 +98,33 @@ cmd_boot_agent() {
   esac
 }
 
-cmd_status() {
-  # Verdict: infer mode from the two things server-mode changes.
-  local ds caff mode
+# Infer the live mode from the two things server mode changes.
+# Prints server | laptop | partial (read-only, no sudo).
+current_mode() {
+  local ds caff
   ds="$(_read_ac_key disablesleep)"
   if caffeinate_is_loaded; then caff=1; else caff=0; fi
-  if [ "$ds" = "1" ] && [ "$caff" = "1" ]; then
-    mode="SERVER ✅  (staying awake, lid-close safe)"
-  elif [ "$ds" != "1" ] && [ "$caff" = "0" ]; then
-    mode="LAPTOP 💤  (normal sleep behavior)"
-  else
-    mode="PARTIAL ⚠️  (disablesleep=$ds, caffeinate=$caff — run 'macsimize server' or 'laptop')"
+  if [ "$ds" = "1" ] && [ "$caff" = "1" ]; then echo server
+  elif [ "$ds" != "1" ] && [ "$caff" = "0" ]; then echo laptop
+  else echo partial
   fi
+}
+
+cmd_toggle() {
+  case "$(current_mode)" in
+    server) log "currently SERVER → switching to LAPTOP"; cmd_laptop ;;
+    laptop) log "currently LAPTOP → switching to SERVER"; cmd_server ;;
+    *) die "mode is PARTIAL (half server, half laptop) — can't tell which way to toggle; run 'macsimize server' or 'macsimize laptop' explicitly" ;;
+  esac
+}
+
+cmd_status() {
+  local mode
+  case "$(current_mode)" in
+    server) mode="SERVER ✅  (staying awake, lid-close safe)" ;;
+    laptop) mode="LAPTOP 💤  (normal sleep behavior)" ;;
+    *) mode="PARTIAL ⚠️  (disablesleep=$(_read_ac_key disablesleep), caffeinate=$(caffeinate_is_loaded && echo 1 || echo 0) — run 'macsimize server' or 'laptop')" ;;
+  esac
   echo "macsimize: $mode"
   echo
   echo "indicators (host profile: $(host_profile)):"
@@ -142,6 +159,7 @@ main() {
     setup) cmd_setup "${rest[@]:-}" ;;
     server) cmd_server ;;
     laptop) cmd_laptop ;;
+    toggle) cmd_toggle ;;
     status) cmd_status ;;
     boot-agent) cmd_boot_agent "${rest[@]:-}" ;;
     help|-h|--help) usage ;;

@@ -37,9 +37,12 @@ if plutil -lint launchd/*.plist >/dev/null 2>&1; then pass "launchd/*.plist"; el
 hdr "macsimize status (read-only)"
 if bin/macsimize status >/dev/null 2>&1; then pass "status runs"; else bad "status errored"; fi
 
-hdr "dry-run setup + server + laptop (no changes)"
+hdr "dry-run setup + server + laptop + toggle (no changes)"
 if bin/macsimize server --dry-run >/dev/null 2>&1; then pass "server --dry-run"; else bad "server --dry-run"; fi
 if bin/macsimize laptop --dry-run >/dev/null 2>&1; then pass "laptop --dry-run"; else bad "laptop --dry-run"; fi
+# toggle refuses (exit 1) on a PARTIAL machine by design; anything else must succeed.
+bin/macsimize toggle --dry-run >/dev/null 2>&1; rc=$?
+if [ "$rc" = 0 ] || bin/macsimize status 2>/dev/null | grep -q PARTIAL; then pass "toggle --dry-run"; else bad "toggle --dry-run (rc=$rc)"; fi
 if bin/macsimize setup --dry-run >/dev/null 2>&1; then pass "setup --dry-run"; else bad "setup --dry-run"; fi
 
 hdr "power snapshot round-trip (read-only, temp state dir)"
